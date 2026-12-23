@@ -115,11 +115,15 @@ CI runs the suite on Ubuntu and Windows, on Python 3.10, 3.11 and 3.12.
 
 | Mobile, dark | Mobile, light |
 | --- | --- |
-| ![Mobile dark](docs/screenshots/overview-mobile-dark.png) | ![Mobile light](docs/screenshots/overview-mobile-light.png) |
+| ![Overview on a phone, dark](docs/screenshots/overview-mobile-dark.png) | ![Overview on a phone, light](docs/screenshots/overview-mobile-light.png) |
 
-| Subscribers | Transactions |
-| --- | --- |
-| ![Subscribers](docs/screenshots/subscribers-desktop-light.png) | ![Transactions](docs/screenshots/transactions-desktop-light.png) |
+Subscribers, desktop:
+
+![Subscribers](docs/screenshots/subscribers-desktop-light.png)
+
+Transactions, desktop:
+
+![Transactions](docs/screenshots/transactions-desktop-light.png)
 
 ## Licence
 
