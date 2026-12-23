@@ -1,0 +1,57 @@
+{
+  "ok": true,
+  "result": {
+    "transactions": [
+      {
+        "id": "chg_503a",
+        "amount": -120,
+        "date": 1797076800,
+        "receiver": {
+          "type": "user",
+          "transaction_type": "invoice_payment",
+          "user": {
+            "id": 503,
+            "is_bot": false,
+            "first_name": "Sam",
+            "username": "sam"
+          },
+          "invoice_payload": "sub_monthly:503"
+        }
+      },
+      {
+        "id": "chg_505a",
+        "amount": 300,
+        "date": 1797336000,
+        "source": {
+          "type": "user",
+          "transaction_type": "invoice_payment",
+          "user": {
+            "id": 505,
+            "is_bot": false,
+            "first_name": "Rae",
+            "username": "rae"
+          },
+          "invoice_payload": "sub_quarterly:505",
+          "subscription_period": 7776000
+        }
+      },
+      {
+        "id": "chg_501c",
+        "amount": 120,
+        "date": 1797595200,
+        "source": {
+          "type": "user",
+          "transaction_type": "invoice_payment",
+          "user": {
+            "id": 501,
+            "is_bot": false,
+            "first_name": "Ali",
+            "username": "ali"
+          },
+          "invoice_payload": "sub_monthly:501",
+          "subscription_period": 2592000
+        }
+      }
+    ]
+  }
+}

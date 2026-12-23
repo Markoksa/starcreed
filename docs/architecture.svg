@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 430" width="1040" height="430" role="img" aria-label="Starcreed architecture: Telegram Bot API to Starcreed to dashboard">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8a6a2f"/>
+    </marker>
+    <style>
+      .bg { fill: #fbf9f4; }
+      .box { fill: #ffffff; stroke: #d9d2c2; stroke-width: 1.2; }
+      .box-accent { fill: #fdfbf6; stroke: #8a6a2f; stroke-width: 1.4; }
+      .t { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #16181b; }
+      .h { font-size: 13px; font-weight: 600; }
+      .s { font-size: 11px; fill: #6f6a60; }
+      .m { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; fill: #6f6a60; }
+      .lbl { font-size: 10px; fill: #8a6a2f; letter-spacing: .06em; text-transform: uppercase; }
+      .line { stroke: #8a6a2f; stroke-width: 1.2; fill: none; }
+      .dash { stroke: #b8ae99; stroke-width: 1.1; stroke-dasharray: 4 4; fill: none; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1040" height="430"/>
+
+  <text class="t h" x="40" y="46">How the numbers get there</text>
+  <text class="t s" x="40" y="66">Read-only on the bot. No checkout, no messages, no money moved.</text>
+
+  <!-- Telegram -->
+  <rect class="box" x="40" y="100" width="250" height="196" rx="2"/>
+  <text class="t h" x="60" y="128">Telegram Bot API</text>
+  <text class="m" x="60" y="152">getStarTransactions</text>
+  <text class="s" x="60" y="168">payments, refunds, withdrawals</text>
+  <text class="m" x="60" y="192">getMyStarBalance</text>
+  <text class="s" x="60" y="208">balance before Fragment</text>
+  <text class="m" x="60" y="232">successful_payment</text>
+  <text class="s" x="60" y="248">exact renewal date, when forwarded</text>
+  <text class="s" x="60" y="276">One bot token, read scope only</text>
+
+  <!-- Starcreed core -->
+  <rect class="box-accent" x="390" y="100" width="280" height="196" rx="2"/>
+  <text class="t h" x="410" y="128">Starcreed</text>
+  <text class="s" x="410" y="152">ingest and normalise</text>
+  <text class="s" x="410" y="172">map payloads to plans</text>
+  <text class="s" x="410" y="192">build each paid term</text>
+  <text class="s" x="410" y="212">MRR, churn, expiry, refunds</text>
+  <text class="m" x="410" y="240">SQLite</text>
+  <text class="s" x="410" y="258">one file, your disk</text>
+  <text class="s" x="410" y="280">nightly pull + manual refresh</text>
+
+  <!-- Dashboard -->
+  <rect class="box" x="770" y="100" width="230" height="196" rx="2"/>
+  <text class="t h" x="790" y="128">Dashboard</text>
+  <text class="s" x="790" y="152">single-user login</text>
+  <text class="s" x="790" y="172">overview, subscribers,</text>
+  <text class="s" x="790" y="190">transactions, plans</text>
+  <text class="m" x="790" y="216">/api/export/*.csv</text>
+  <text class="s" x="790" y="236">dark and light, mobile first</text>
+  <text class="s" x="790" y="264">localhost:8000</text>
+
+  <!-- arrows -->
+  <line class="line" x1="290" y1="176" x2="382" y2="176" marker-end="url(#arrow)"/>
+  <text class="lbl" x="292" y="168">pull</text>
+  <line class="line" x1="670" y1="176" x2="762" y2="176" marker-end="url(#arrow)"/>
+  <text class="lbl" x="676" y="168">serve</text>
+
+  <!-- forwarded update path -->
+  <path class="dash" d="M165,296 L165,350 L530,350 L530,304" marker-end="url(#arrow)"/>
+  <text class="t s" x="300" y="344">optional: your bot forwards the raw update to /api/ingest/&lt;bot&gt;/&lt;secret&gt;</text>
+
+  <text class="t s" x="40" y="404">Telegram is the source of truth. Starcreed keeps a copy, computes the terms, and shows what Telegram does not: MRR, renewals and churn.</text>
+</svg>

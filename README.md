@@ -1,0 +1,126 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/banner-dark.png">
+  <img src="docs/banner-light.png" alt="Starcreed: revenue and churn for Telegram bots that sell subscriptions in Stars" width="100%">
+</picture>
+
+# Starcreed
+
+**Revenue and churn for Telegram bots that sell subscriptions in Stars.**
+
+Self-hosted, one command, one SQLite file. Starcreed reads the Star history your bot already has and turns it into MRR, renewals, refunds and churn. It never sits in your checkout, never sends a message, never moves a Star.
+
+[![CI](https://github.com/Markoksa/starcreed/actions/workflows/ci.yml/badge.svg)](https://github.com/Markoksa/starcreed/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/licence-MIT-8a6a2f.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-8a6a2f.svg)](pyproject.toml)
+
+![Starcreed overview, dark](docs/screenshots/overview-desktop-dark.png)
+
+## What it answers
+
+- What is my MRR in Stars, with yearly and quarterly plans normalised to a month?
+- Who expires in the next seven days, and how much MRR walks out with them?
+- What did I refund in the last 30 days, and which payments were reversed?
+- How many subscribers did I lose against the ones I had when the window opened?
+- What does Telegram's balance say, and what has Fragment actually paid?
+
+![Starcreed in use](docs/screenshots/demo.gif)
+
+## Quick start
+
+Docker:
+
+```bash
+docker build -t starcreed .
+docker run -d --name starcreed -p 8000:8000 -v starcreed:/data -e STARCREED_PASSWORD=change-me starcreed
+```
+
+From source:
+
+```bash
+pip install -r requirements.txt
+STARCREED_PASSWORD=change-me python -m starcreed run
+```
+
+Open `http://localhost:8000`, sign in as `admin`, paste a bot token from [@BotFather](https://t.me/BotFather). Starcreed calls `getMe` to check the token, then pulls the first 100 transactions straight away.
+
+Want to look before you connect anything? `python -m starcreed demo` runs the whole dashboard on a recorded sample shop, and a simulated payment lands every few seconds so the numbers move.
+
+## How it works
+
+![Architecture](docs/architecture.svg)
+
+Two sources, both read-only:
+
+1. `getStarTransactions`, paged 100 at a time, on a nightly timer and on the Refresh button. This is where payments, refunds and Fragment withdrawals come from.
+2. `successful_payment` updates, only if you forward them. They carry `subscription_expiration_date`, the exact renewal date for a recurring Stars subscription. Without them Starcreed works the term out from `subscription_period`.
+
+Add the forwarding call to whatever already receives your updates:
+
+```python
+import httpx
+
+INGEST = "https://your-host/api/ingest/<bot_id>/<secret>"   # Settings -> Payment updates
+
+def forward_update(update: dict) -> None:
+    message = update.get("message") or {}
+    if "successful_payment" in message or "refunded_payment" in message:
+        httpx.post(INGEST, json=update, timeout=5)
+```
+
+The URL carries its own secret, so it needs no other auth. Do not point `setWebhook` at it directly unless the bot has no other consumer, or your bot stops receiving updates.
+
+## The numbers, defined
+
+| Number | How Starcreed computes it |
+| --- | --- |
+| MRR | Sum over active subscribers of `price × 30 / period days`. A 1,000 Star yearly plan contributes 82.19 a month, the way RevenueCat normalises MRR. |
+| Active subscribers | Subscribers whose paid term ends in the future and who are not refunded. |
+| Expiring in 7 days | Active subscribers whose term ends within seven days, with the MRR they represent. |
+| Refunds | Refund transactions in the window. The refunded Stars are reversed onto the original payment, and the subscriber leaves MRR. |
+| Churn | Subscribers whose paid term ended inside the window and who have not renewed since, divided by the subscribers active when the window opened. |
+| Net | Collected minus refunded, in Stars. |
+| MRR movement | Terms that started in the window minus terms that lapsed, in monthly value. |
+| Telegram side | Star balance from `getMyStarBalance`, plus Fragment withdrawals split into pending, succeeded and failed, with Fragment's own transaction link. |
+
+## Plans and payloads
+
+A Stars payment arrives with the `invoice_payload` your bot set on the invoice link. Give each plan a payload prefix (`sub_monthly`, `sub_yearly:`, anything) and Starcreed maps payments to plans, longest prefix first. Plans you add later are applied to history immediately, so you can connect the bot first and define plans afterwards.
+
+## Tests
+
+```bash
+pip install -r requirements.txt pytest
+python -m pytest -q
+```
+
+95 tests, all passing, split three ways:
+
+- **Unit**: transaction and update normalisation, plan matching, term building, MRR/churn/expiry/refund maths, password hashing and sessions, the Bot API client against a mocked HTTP transport.
+- **API**: every route, including auth, throttling, plan remapping, CSV exports, the ingest endpoint with a wrong secret, and deleting a bot.
+- **End to end**: the real server started the way a user starts it, driven over HTTP through connect, sync, plan creation, ingest, export and delete, plus the demo command.
+
+CI runs the suite on Ubuntu and Windows, on Python 3.10, 3.11 and 3.12.
+
+## Honest limits
+
+- **Renewal intent is not visible.** Telegram's API does not say whether a subscriber cancelled auto-renew, so Starcreed shows when the term ends, not whether it will renew.
+- **Stars have no fiat value in the API.** Every number is in Stars (XTR). If a bot reports another currency in `successful_payment`, it is listed separately; Starcreed does not invent an exchange rate.
+- **`getStarTransactions` covers Stars only.** Card or crypto sales through a payment provider need the forwarding path, or a different tool.
+- **One login for all bots.** Multiple bots are supported, roles and teams are not.
+- **SQLite, single process.** Comfortable to a few hundred thousand transactions. Run one Starcreed instance per database; the nightly pull is a thread inside it.
+- **Refund matching** relies on Telegram's rule that a refund transaction reuses the original charge id.
+- **The demo is a snapshot** of a synthetic shop recorded at build time, not live Telegram data.
+
+## Screenshots
+
+| Mobile, dark | Mobile, light |
+| --- | --- |
+| ![Mobile dark](docs/screenshots/overview-mobile-dark.png) | ![Mobile light](docs/screenshots/overview-mobile-light.png) |
+
+| Subscribers | Transactions |
+| --- | --- |
+| ![Subscribers](docs/screenshots/subscribers-desktop-light.png) | ![Transactions](docs/screenshots/transactions-desktop-light.png) |
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

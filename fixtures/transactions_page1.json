@@ -1,0 +1,92 @@
+{
+  "ok": true,
+  "result": {
+    "transactions": [
+      {
+        "id": "chg_501a",
+        "amount": 120,
+        "date": 1796126400,
+        "source": {
+          "type": "user",
+          "transaction_type": "invoice_payment",
+          "user": {
+            "id": 501,
+            "is_bot": false,
+            "first_name": "Ali",
+            "username": "ali"
+          },
+          "invoice_payload": "sub_monthly:501",
+          "subscription_period": 2592000
+        }
+      },
+      {
+        "id": "chg_502a",
+        "amount": 1000,
+        "date": 1796299200,
+        "source": {
+          "type": "user",
+          "transaction_type": "invoice_payment",
+          "user": {
+            "id": 502,
+            "is_bot": false,
+            "first_name": "Nour",
+            "username": "nour"
+          },
+          "invoice_payload": "sub_yearly:502",
+          "subscription_period": 31536000
+        }
+      },
+      {
+        "id": "chg_503a",
+        "amount": 120,
+        "date": 1796472000,
+        "source": {
+          "type": "user",
+          "transaction_type": "invoice_payment",
+          "user": {
+            "id": 503,
+            "is_bot": false,
+            "first_name": "Sam",
+            "username": "sam"
+          },
+          "invoice_payload": "sub_monthly:503",
+          "subscription_period": 2592000
+        }
+      },
+      {
+        "id": "chg_504a",
+        "amount": 300,
+        "date": 1796644800,
+        "source": {
+          "type": "user",
+          "transaction_type": "invoice_payment",
+          "user": {
+            "id": 504,
+            "is_bot": false,
+            "first_name": "Jo",
+            "username": "jo"
+          },
+          "invoice_payload": "mystery:504",
+          "subscription_period": 7776000
+        }
+      },
+      {
+        "id": "chg_501b",
+        "amount": 120,
+        "date": 1796904000,
+        "source": {
+          "type": "user",
+          "transaction_type": "invoice_payment",
+          "user": {
+            "id": 501,
+            "is_bot": false,
+            "first_name": "Ali",
+            "username": "ali"
+          },
+          "invoice_payload": "sub_monthly:501",
+          "subscription_period": 2592000
+        }
+      }
+    ]
+  }
+}

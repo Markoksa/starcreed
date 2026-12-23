@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Starcreed · Stars revenue for Telegram bots</title>
+<meta name="description" content="Self-hosted revenue and churn dashboard for Telegram bots that sell subscriptions in Stars.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111418'/%3E%3Cpath d='M16 6l2.6 7.4H26l-6 4.6 2.3 7.4-6.3-4.6L9.7 25.4 12 18l-6-4.6h7.4z' fill='%23C6A15B'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<div id="login" class="auth" hidden>
+  <form id="login-form" class="auth-card" autocomplete="on">
+    <div class="brand brand-lg">
+      <svg viewBox="0 0 32 32" class="mark" aria-hidden="true"><path d="M16 3l3.1 8.6H28l-7.1 5.4 2.7 8.7L16 20.3 8.4 25.7l2.7-8.7L4 11.6h8.9z"/></svg>
+      <span class="brand-name">Starcreed</span>
+    </div>
+    <p class="auth-sub">Revenue and churn for bots that sell in Stars.</p>
+    <label class="field"><span>User</span><input id="login-user" name="username" value="admin" autocomplete="username" required></label>
+    <label class="field"><span>Password</span><input id="login-pass" name="password" type="password" autocomplete="current-password" required></label>
+    <button class="btn btn-primary" type="submit">Sign in</button>
+    <p class="auth-note" id="login-note">The password was printed in the terminal the first time you ran Starcreed.</p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" class="mark" aria-hidden="true"><path d="M16 3l3.1 8.6H28l-7.1 5.4 2.7 8.7L16 20.3 8.4 25.7l2.7-8.7L4 11.6h8.9z"/></svg>
+      <span class="brand-name">Starcreed</span>
+      <span class="brand-sub" id="bot-label">Stars revenue</span>
+    </div>
+    <div class="topbar-actions">
+      <select id="bot-select" class="select" hidden aria-label="Bot"></select>
+      <button id="refresh" class="btn btn-quiet" title="Pull from Telegram now">Refresh</button>
+      <button id="theme-toggle" class="btn btn-quiet" aria-label="Switch theme">Theme</button>
+      <button id="signout" class="btn btn-quiet">Sign out</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs" role="tablist">
+    <button class="tab" data-view="overview" role="tab" aria-selected="true">Overview</button>
+    <button class="tab" data-view="subscribers" role="tab">Subscribers</button>
+    <button class="tab" data-view="transactions" role="tab">Transactions</button>
+    <button class="tab" data-view="plans" role="tab">Plans</button>
+    <button class="tab" data-view="settings" role="tab">Settings</button>
+  </nav>
+
+  <main>
+    <!-- OVERVIEW -->
+    <section class="view" id="view-overview">
+      <div class="panel connect" id="connect-panel" hidden>
+        <h2>Connect your bot</h2>
+        <p class="lede">Paste the token from @BotFather. Starcreed reads <code>getStarTransactions</code> and <code>getMyStarBalance</code> only. It never sends messages and never moves Stars.</p>
+        <div class="connect-form">
+          <label class="field"><span>Bot token</span><input id="token" placeholder="123456789:AA…" autocomplete="off" spellcheck="false"></label>
+          <label class="field"><span>Label <em>optional</em></span><input id="bot-name" placeholder="Fixture Shop" autocomplete="off"></label>
+          <button class="btn btn-primary" id="connect-btn">Connect</button>
+        </div>
+        <div class="sample">
+          <div class="sample-head"><span>What you get back</span><span class="muted">example, 30 days</span></div>
+          <div class="sample-grid">
+            <div><span class="kpi-label">MRR</span><span class="sample-num">1 240 ★</span></div>
+            <div><span class="kpi-label">Active</span><span class="sample-num">84</span></div>
+            <div><span class="kpi-label">Expiring 7d</span><span class="sample-num">11</span></div>
+            <div><span class="kpi-label">Churn</span><span class="sample-num">3.6%</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="dash" hidden>
+        <div class="range-row">
+          <div class="kpi-grid" id="kpis"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Revenue</h2>
+            <div class="seg" id="range-seg">
+              <button data-days="7">7d</button>
+              <button data-days="30" class="on">30d</button>
+              <button data-days="90">90d</button>
+            </div>
+          </div>
+          <div class="chart-wrap"><div id="chart" class="chart"></div></div>
+          <div class="panel-foot" id="chart-foot"></div>
+        </div>
+
+        <div class="two-col">
+          <div class="stack-col">
+            <div class="panel">
+              <div class="panel-head"><h2>Revenue by plan</h2><span class="hint" id="plan-window"></span></div>
+              <div id="plan-split" class="bars"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h2>Telegram side</h2><span class="hint">what Fragment will pay</span></div>
+              <div id="telegram-side"></div>
+            </div>
+          </div>
+          <div class="stack-col">
+            <div class="panel">
+              <div class="panel-head"><h2>Expiring in 7 days</h2><span class="hint" id="expiring-count"></span></div>
+              <div id="expiring" class="mini-list"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h2>Latest movements</h2><span class="hint" id="movement-window"></span></div>
+              <div id="movements"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SUBSCRIBERS -->
+    <section class="view" id="view-subscribers" hidden>
+      <div class="panel">
+        <div class="panel-head wrap">
+          <h2>Subscribers</h2>
+          <div class="tools">
+            <input id="sub-search" class="input-sm" placeholder="Search name, @username, id" autocomplete="off">
+            <div class="seg" id="sub-status">
+              <button data-status="all" class="on">All</button>
+              <button data-status="active">Active</button>
+              <button data-status="expired">Expired</button>
+              <button data-status="refunded">Refunded</button>
+            </div>
+            <a class="btn btn-quiet" id="export-subs" href="#">CSV</a>
+          </div>
+        </div>
+        <div class="grid-table" id="subs-table"></div>
+      </div>
+    </section>
+
+    <!-- TRANSACTIONS -->
+    <section class="view" id="view-transactions" hidden>
+      <div class="panel">
+        <div class="panel-head wrap">
+          <h2>Transactions</h2>
+          <div class="tools">
+            <div class="seg" id="tx-kind">
+              <button data-kind="" class="on">All</button>
+              <button data-kind="payment">Payments</button>
+              <button data-kind="refund">Refunds</button>
+              <button data-kind="withdrawal">Withdrawals</button>
+            </div>
+            <a class="btn btn-quiet" id="export-tx" href="#">CSV</a>
+          </div>
+        </div>
+        <div class="grid-table" id="tx-table"></div>
+      </div>
+    </section>
+
+    <!-- PLANS -->
+    <section class="view" id="view-plans" hidden>
+      <div class="two-col plans-col">
+        <div class="panel">
+          <div class="panel-head"><h2>Plans</h2><span class="hint">map invoice payloads to plans</span></div>
+          <div id="plan-list" class="plan-list"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Add a plan</h2></div>
+          <form id="plan-form" class="form-grid">
+            <label class="field"><span>Name</span><input id="plan-name" placeholder="Monthly" required></label>
+            <label class="field"><span>Price in Stars</span><input id="plan-stars" type="number" min="1" step="1" placeholder="120" required></label>
+            <label class="field"><span>Period in days</span><input id="plan-days" type="number" min="1" max="366" step="1" value="30" required></label>
+            <label class="field"><span>Payload prefix</span><input id="plan-prefix" placeholder="sub_monthly" autocomplete="off"></label>
+            <p class="form-note">The invoice payload your bot sends with <code>createInvoiceLink</code> starts with this prefix. Longest prefix wins.</p>
+            <button class="btn btn-primary" type="submit">Add plan</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view" id="view-settings" hidden>
+      <div class="panel">
+        <div class="panel-head"><h2>Connected bot</h2></div>
+        <dl class="facts" id="bot-facts"></dl>
+        <div class="row-actions">
+          <button class="btn" id="refresh-2">Pull now</button>
+          <a class="btn btn-quiet" id="export-subs-2" href="#">Subscribers CSV</a>
+          <a class="btn btn-quiet" id="export-tx-2" href="#">Transactions CSV</a>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Payment updates</h2><span class="hint">optional</span></div>
+        <p class="lede">Post the raw Telegram update to this URL from your bot when it receives <code>successful_payment</code> or <code>refunded_payment</code>. It fills in the exact renewal date for recurring Stars subscriptions.</p>
+        <div class="copy-row"><code id="ingest-url">…</code><button class="btn btn-quiet" id="copy-ingest">Copy</button></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Connect another bot</h2></div>
+        <div class="connect-form">
+          <label class="field"><span>Bot token</span><input id="token2" placeholder="123456789:AA…" autocomplete="off" spellcheck="false"></label>
+          <label class="field"><span>Label <em>optional</em></span><input id="bot-name2" placeholder="Second bot" autocomplete="off"></label>
+          <button class="btn btn-primary" id="connect-btn2">Connect</button>
+        </div>
+      </div>
+      <div class="panel danger">
+        <div class="panel-head"><h2>Remove this bot</h2></div>
+        <p class="lede">Deletes the bot, its transactions and its subscribers from this database. Telegram is not touched.</p>
+        <button class="btn btn-danger" id="delete-bot">Delete bot data</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>Starcreed <span id="version">v1</span></span>
+    <span id="foot-note" class="muted">Numbers from getStarTransactions · times in UTC</span>
+  </footer>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

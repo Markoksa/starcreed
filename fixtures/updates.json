@@ -1,0 +1,53 @@
+[
+  {
+    "update_id": 9001,
+    "message": {
+      "message_id": 11,
+      "date": 1797508800,
+      "from": {
+        "id": 506,
+        "is_bot": false,
+        "first_name": "Mira",
+        "username": "mira"
+      },
+      "chat": {
+        "id": 506,
+        "type": "private"
+      },
+      "successful_payment": {
+        "currency": "XTR",
+        "total_amount": 120,
+        "invoice_payload": "sub_monthly:506",
+        "subscription_expiration_date": 1800100800,
+        "is_recurring": true,
+        "is_first_recurring": true,
+        "telegram_payment_charge_id": "chg_506a",
+        "provider_payment_charge_id": "prov_506a"
+      }
+    }
+  },
+  {
+    "update_id": 9002,
+    "message": {
+      "message_id": 12,
+      "date": 1797681600,
+      "from": {
+        "id": 502,
+        "is_bot": false,
+        "first_name": "Nour",
+        "username": "nour"
+      },
+      "chat": {
+        "id": 502,
+        "type": "private"
+      },
+      "refunded_payment": {
+        "currency": "XTR",
+        "total_amount": 1000,
+        "invoice_payload": "sub_yearly:502",
+        "telegram_payment_charge_id": "chg_502a",
+        "provider_payment_charge_id": "prov_502a"
+      }
+    }
+  }
+]
