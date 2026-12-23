@@ -9,6 +9,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY starcreed ./starcreed
+COPY fixtures ./fixtures
 RUN useradd --create-home --uid 10001 starcreed && mkdir -p /data && chown -R starcreed /data /app
 USER starcreed
 

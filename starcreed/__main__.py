@@ -138,7 +138,12 @@ def cmd_passwd(args) -> int:
     password = args.password or secrets.token_urlsafe(12)
     problem = password_problem(password)
     if problem:
-        print(f"refusing that password: {problem}", file=sys.stderr)
+        print(
+            f"refusing that password: {problem}.\n"
+            "Use at least 12 characters that are not a known example, or leave --password off\n"
+            "and Starcreed will generate one and print it once.",
+            file=sys.stderr,
+        )
         return 2
     db.x("UPDATE users SET pw_hash = ? WHERE username = ?", (auth.hash_password(password), row["username"]))
     print(f"New password for {row['username']}, shown once: {password}", flush=True)
@@ -197,13 +202,15 @@ def main(argv: list[str] | None = None) -> int:
             "Keep the password strong, serve it over TLS through a proxy, and do not expose it to the open internet.",
             file=sys.stderr,
         )
-    if args.password:
-        problem = password_problem(args.password)
+    if args.func is not cmd_passwd:
+        password = args.password or os.environ.get("STARCREED_PASSWORD")
+        problem = password_problem(password) if password else None
         if problem:
+            source = "--password" if args.password else "STARCREED_PASSWORD"
             print(
                 f"refusing to start with that password: {problem}.\n"
-                "Use at least 12 characters that are not a known example, or leave STARCREED_PASSWORD\n"
-                "unset and Starcreed will generate one and print it once.",
+                f"It came from {source}. Use at least 12 characters that are not a known example,\n"
+                "or leave it unset and Starcreed will generate one and print it once.",
                 file=sys.stderr,
             )
             return 2

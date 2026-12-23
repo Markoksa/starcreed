@@ -37,6 +37,29 @@ def test_refuses_a_weak_password_before_starting(capsys):
     assert "refusing to start" in capsys.readouterr().err
 
 
+def test_env_password_is_refused_exactly_like_the_flag(tmp_path, monkeypatch, capsys):
+    """STARCREED_PASSWORD gets the flag's clean refusal, not a traceback."""
+    monkeypatch.setenv("STARCREED_PASSWORD", "change-me")
+    assert cli.main(["demo", "--data", str(tmp_path / "env")]) == 2
+    from_env = capsys.readouterr().err
+    monkeypatch.delenv("STARCREED_PASSWORD")
+    assert cli.main(["demo", "--data", str(tmp_path / "flag"), "--password", "change-me"]) == 2
+    from_flag = capsys.readouterr().err
+    assert "refusing to start with that password" in from_env
+    assert "STARCREED_PASSWORD" in from_env and "--password" in from_flag
+    assert from_env.splitlines()[0] == from_flag.splitlines()[0]
+    assert "Traceback" not in from_env + from_flag
+
+
+def test_passwd_refuses_a_weak_password_in_its_own_words(tmp_path, capsys):
+    data = tmp_path / "data"
+    create_app(Settings(data_dir=data, first_password="correct-horse-battery-9").prepare(), start_scheduler=False)
+    assert cli.main(["passwd", "--data", str(data), "--password", "change-me"]) == 2
+    err = capsys.readouterr().err
+    assert "refusing that password" in err
+    assert "refusing to start" not in err
+
+
 @pytest.mark.parametrize("weak", ["change-me", "changeme", "password", "admin", "starcreed", "demo", "short"])
 def test_known_weak_passwords_are_rejected(weak):
     assert password_problem(weak) is not None

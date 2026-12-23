@@ -13,7 +13,7 @@ Self-hosted, one command, one SQLite file. Starcreed reads the Star history your
 [![MIT](https://img.shields.io/badge/licence-MIT-8a6a2f.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-8a6a2f.svg)](pyproject.toml)
 
-[Latest release: v1.0.1](https://github.com/Markoksa/starcreed/releases/tag/v1.0.1)
+[Latest release: v1.0.2](https://github.com/Markoksa/starcreed/releases/tag/v1.0.2)
 
 ![Starcreed overview, dark](docs/screenshots/overview-desktop-dark.png)
 
@@ -50,7 +50,14 @@ docker run -d --name starcreed -p 127.0.0.1:8000:8000 -v starcreed:/data starcre
 docker logs starcreed           # the generated password is printed once
 ```
 
-Open `http://127.0.0.1:8000`, sign in as `admin`, and paste a bot token from [@BotFather](https://t.me/BotFather). Starcreed calls `getMe` to check it, then pulls the first 100 transactions.
+The image ships the demo fixtures too, so the demo works inside the container without a token:
+
+```bash
+docker run --rm -p 127.0.0.1:8001:8001 starcreed \
+  python -m starcreed demo --host 0.0.0.0 --allow-remote --port 8001
+```
+
+Open `http://127.0.0.1:8000`, sign in as `admin`, and paste a bot token from [@BotFather](https://t.me/BotFather). Starcreed calls `getMe` to check it, then pages through the bot's whole Star history, 100 transactions per page.
 
 The password is printed once, by whichever command created the login: `demo` and `run` both print it on a fresh data folder. If you lose it, `python -m starcreed passwd` prints a new one.
 
@@ -90,6 +97,8 @@ def forward_update(update: dict) -> None:
 
 That URL is a **write credential**: anyone holding it can inject fake payments into your dashboard. Treat it like a password, keep it out of public repos, and rotate it by deleting and re-adding the bot if it leaks. It carries its own secret, so it needs no other auth. Do not point `setWebhook` at it directly unless the bot has no other consumer, or your bot stops receiving updates.
 
+The login throttle counts failed attempts per client IP. Behind a reverse proxy every visitor arrives as the proxy's address, so a stranger's bad guesses can briefly lock you out too.
+
 ## The numbers, defined
 
 | Number | How Starcreed computes it |
@@ -114,7 +123,7 @@ pip install -r requirements.txt pytest
 python -m pytest -q
 ```
 
-127 tests, all passing, split three ways:
+132 tests, all passing, split three ways:
 
 - **Unit**: transaction and update normalisation, plan matching, term building, MRR/churn/expiry/refund maths, password hashing and sessions, the Bot API client against a mocked HTTP transport.
 - **API**: every route, including auth, throttling, plan remapping, CSV exports, the ingest endpoint with a wrong secret, and deleting a bot.

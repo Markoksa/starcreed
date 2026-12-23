@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import time
 from pathlib import Path
 
@@ -317,7 +318,7 @@ def create_app(settings: Settings, start_scheduler: bool = True) -> FastAPI:
     @app.post("/api/ingest/{bot_id}/{secret}")
     async def ingest_route(bot_id: str, secret: str, request: Request):
         bot = service.db.get_bot(bot_id)
-        if not bot or secret != bot["ingest_secret"]:
+        if not bot or not hmac.compare_digest(secret.encode(), str(bot["ingest_secret"]).encode()):
             raise HTTPException(404, "unknown endpoint")
         try:
             body = await request.json()
