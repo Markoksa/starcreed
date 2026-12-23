@@ -2,8 +2,9 @@ import json
 
 import pytest
 
-from conftest import NOW
+from conftest import NOW, add_plans, tx
 from starcreed import sync
+from starcreed.ingest import DAY
 from starcreed.telegram import FixtureClient, TelegramError
 
 
@@ -113,3 +114,19 @@ def test_scheduler_survives_a_crashing_client(db, bot):
     scheduler = sync.Scheduler(db, broken, interval_hours=1)
     scheduler._run_once()
     assert "boom" in scheduler.last_results[0]["error"]
+
+
+def test_sync_applies_newest_first_pages_in_history_order(db, bot, monkeypatch):
+    """The Bot API pages newest first; the pull must still land in history order."""
+    add_plans(db, bot["id"])
+    monkeypatch.setattr(sync, "PAGE_LIMIT", 2)
+    rows = [
+        tx(705, -120, NOW - 2 * DAY, payload="sub_monthly:705", txid="chg_705a"),
+        tx(705, 120, NOW - 20 * DAY, payload="sub_monthly:705", txid="chg_705a"),
+        tx(706, 120, NOW - 5 * DAY, payload="sub_monthly:706", txid="chg_706b"),
+        tx(706, 120, NOW - 15 * DAY, payload="sub_monthly:706", txid="chg_706a"),
+    ]
+    result = sync.sync_bot(db, ChunkedClient(rows, chunk=2), bot["id"])
+    assert result["added"] == 4
+    assert db.get_subscriber(bot["id"], 705)["status"] == "refunded"
+    assert db.get_subscriber(bot["id"], 706)["expires_at"] == NOW + 45 * DAY

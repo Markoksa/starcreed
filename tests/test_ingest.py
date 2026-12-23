@@ -193,3 +193,48 @@ def test_refunding_the_latest_payment_removes_the_subscriber_from_mrr(db, bot):
     sub = db.get_subscriber(bot["id"], 701)
     assert sub["status"] == "refunded"
     assert sub["monthly_stars"] == 0
+
+
+def test_newest_first_batch_leaves_refunded_charge_out_of_mrr(db, bot):
+    """getStarTransactions lists the newest transaction first, so a refund arrives
+    before the payment it reverses. The batch must be applied in history order."""
+    add_plans(db, bot["id"])
+    ingest_payments(
+        db,
+        bot["id"],
+        [
+            tx(702, -120, NOW - 2 * DAY, payload="sub_monthly:702", txid="chg_702a"),
+            tx(702, 120, NOW - 20 * DAY, payload="sub_monthly:702", txid="chg_702a"),
+        ],
+    )
+    sub = db.get_subscriber(bot["id"], 702)
+    assert sub["status"] == "refunded"
+    assert sub["monthly_stars"] == 0
+    assert sub["stars_refunded"] == 120
+    assert db.find_transaction(bot["id"], "chg_702a", "payment")["refunded"] == 1
+
+
+def test_newest_first_batch_extends_the_term_the_renewal_follows(db, bot):
+    add_plans(db, bot["id"])
+    ingest_payments(
+        db,
+        bot["id"],
+        [
+            tx(703, 120, NOW - 5 * DAY, payload="sub_monthly:703", txid="chg_703b"),
+            tx(703, 120, NOW - 20 * DAY, payload="sub_monthly:703", txid="chg_703a"),
+        ],
+    )
+    sub = db.get_subscriber(bot["id"], 703)
+    assert sub["expires_at"] == NOW + 40 * DAY
+    assert sub["payments"] == 2
+    assert sub["monthly_stars"] == 120
+
+
+def test_payment_arriving_after_its_refund_stays_out_of_mrr(db, bot):
+    """A refunded_payment webhook can land before the pull that fetches the payment."""
+    add_plans(db, bot["id"])
+    ingest_payments(db, bot["id"], [tx(704, -120, NOW - 2 * DAY, payload="sub_monthly:704", txid="chg_704a")])
+    ingest_payments(db, bot["id"], [tx(704, 120, NOW - 20 * DAY, payload="sub_monthly:704", txid="chg_704a")])
+    assert db.get_subscriber(bot["id"], 704) is None
+    assert db.find_transaction(bot["id"], "chg_704a", "payment")["refunded"] == 1
+    assert db.count_transactions(bot["id"], "refund") == 1

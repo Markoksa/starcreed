@@ -19,18 +19,23 @@ def sync_bot(db, client, bot_id: str, now: int | None = None) -> dict:
     added = pages = 0
     error = None
     offset = 0
+    pulled: list[dict] = []
     try:
         while pages < MAX_PAGES:
             batch = client.get_star_transactions(offset=offset, limit=PAGE_LIMIT)
             pages += 1
             if not batch:
                 break
-            added += ingest.ingest_transactions(db, bot_id, batch, now=now)["added"]
+            pulled.extend(batch)
             if len(batch) < PAGE_LIMIT:
                 break
             offset += len(batch)
     except TelegramError as exc:
         error = str(exc)
+    # One pass over the whole pull, so the pages cannot apply newer history before
+    # older history. A page that already arrived is still recorded when a later one fails.
+    if pulled:
+        added = ingest.ingest_transactions(db, bot_id, pulled, now=now)["added"]
     balance = None
     try:
         balance = client.get_my_star_balance()

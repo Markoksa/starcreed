@@ -99,9 +99,46 @@ def normalize_update(bot_id: str, update: dict) -> dict | None:
     return None
 
 
+def _when(tx: dict) -> int:
+    """The transaction's own timestamp, or 0 when the payload carries none."""
+    try:
+        return int(tx.get("date") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _refunded_stars(db, bot_id: str, user_id: int) -> int:
+    """What this subscriber has had refunded so far, read from the refunds on file.
+
+    Derived rather than accumulated, so replaying the same refund cannot count it twice.
+    """
+    row = db.one(
+        "SELECT COALESCE(SUM(ABS(amount)), 0) AS total FROM transactions "
+        "WHERE bot_id = ? AND user_id = ? AND kind = 'refund'",
+        (bot_id, user_id),
+    )
+    return int((row or {}).get("total") or 0)
+
+
+def _charge_already_refunded(db, bot_id: str, tg_id) -> bool:
+    if not tg_id:
+        return False
+    row = db.one(
+        "SELECT 1 AS hit FROM transactions WHERE bot_id = ? AND tg_id = ? AND kind = 'refund'",
+        (bot_id, tg_id),
+    )
+    return row is not None
+
+
 def apply_payment(db, rec: dict, plans: list[dict], now: int | None = None) -> dict:
     """Extend the subscriber's term and record what they paid."""
     now = now or int(time.time())
+    if rec.get("user_id") and _charge_already_refunded(db, rec["bot_id"], rec.get("tg_id")):
+        # The refund for this charge is already on file, which happens when a
+        # refunded_payment webhook lands before the pull that fetches the payment.
+        # Reverse it instead of putting the charge back into MRR.
+        apply_refund(db, {**rec, "amount": -abs(int(rec["amount"]))})
+        return db.get_subscriber(rec["bot_id"], rec["user_id"]) or {}
     plan = plans_mod.match(plans, rec.get("payload"))
     period_days = rec.get("period_days") or (plan or {}).get("period_days") or 30
     rec["plan_id"] = (plan or {}).get("id")
@@ -122,7 +159,7 @@ def apply_payment(db, rec: dict, plans: list[dict], now: int | None = None) -> d
         "monthly_stars": plans_mod.monthly_value(rec["amount"], period_days),
         "payments": int((existing or {}).get("payments") or 0) + 1,
         "stars_paid": int((existing or {}).get("stars_paid") or 0) + rec["amount"],
-        "stars_refunded": int((existing or {}).get("stars_refunded") or 0),
+        "stars_refunded": _refunded_stars(db, rec["bot_id"], rec["user_id"]),
     }
     db.upsert_subscriber(row)
     return row
@@ -147,7 +184,7 @@ def apply_refund(db, rec: dict) -> None:
         "ORDER BY ts DESC LIMIT 1",
         (rec["bot_id"], rec["user_id"], int((refunded or {}).get("ts") or rec["ts"])),
     )
-    stars_refunded = int(existing.get("stars_refunded") or 0) + abs(rec["amount"])
+    stars_refunded = _refunded_stars(db, rec["bot_id"], rec["user_id"])
     row = {
         "bot_id": rec["bot_id"],
         "user_id": rec["user_id"],
@@ -179,7 +216,12 @@ def apply_refund(db, rec: dict) -> None:
 def ingest_transactions(db, bot_id: str, txs: list[dict], now: int | None = None) -> dict:
     plans = db.plans(bot_id)
     added = payments = refunds = skipped = 0
-    for tx in txs:
+    # getStarTransactions lists the newest transaction first and a sync walks the
+    # pages newest to oldest, but each transaction has to be applied after the ones
+    # it builds on: a renewal extends the term before it, and a refund reverses the
+    # payment it names. Applied newest first, a first pull inflates expiry and
+    # leaves refunded charges in MRR. So sort the batch into history order.
+    for tx in sorted(txs, key=_when):
         rec = normalize_transaction(bot_id, tx)
         if rec is None or rec["kind"] == "other":
             skipped += 1

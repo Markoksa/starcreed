@@ -123,7 +123,7 @@ pip install -r requirements.txt pytest
 python -m pytest -q
 ```
 
-132 tests, all passing, split three ways:
+136 tests, all passing, split three ways:
 
 - **Unit**: transaction and update normalisation, plan matching, term building, MRR/churn/expiry/refund maths, password hashing and sessions, the Bot API client against a mocked HTTP transport.
 - **API**: every route, including auth, throttling, plan remapping, CSV exports, the ingest endpoint with a wrong secret, and deleting a bot.
