@@ -59,7 +59,18 @@ docker run --rm -p 127.0.0.1:8001:8001 starcreed \
 
 Open `http://127.0.0.1:8000`, sign in as `admin`, and paste a bot token from [@BotFather](https://t.me/BotFather). Starcreed calls `getMe` to check it, then pages through the bot's whole Star history, 100 transactions per page.
 
-The password is printed once, by whichever command created the login: `demo` and `run` both print it on a fresh data folder. If you lose it, `python -m starcreed passwd` prints a new one.
+The password is printed once, by whichever command created the login: `demo` and `run` both print it on a fresh data folder. If you lose it, `python -m starcreed passwd` prints a new one. `passwd` is the one command that ignores `STARCREED_PASSWORD`: it takes `--password`, and with no flag it generates a random password and prints it once.
+
+### Install from a release
+
+Every release attaches a wheel and an sdist. The wheel is the app plus the demo fixtures, so you can skip the clone entirely:
+
+```bash
+pip install https://github.com/Markoksa/starcreed/releases/download/v1.0.2/starcreed-1.0.2-py3-none-any.whl
+python -m starcreed demo        # http://127.0.0.1:8000
+```
+
+Swap `demo` for `run` when you want your own bot instead of the sample shop. If you downloaded the file from the release page instead, `pip install starcreed-1.0.2-py3-none-any.whl` from the folder that holds it does the same thing.
 
 ### What the bot token can do
 
@@ -123,7 +134,7 @@ pip install -r requirements.txt pytest
 python -m pytest -q
 ```
 
-136 tests, all passing, split three ways:
+132 tests, all passing, split three ways:
 
 - **Unit**: transaction and update normalisation, plan matching, term building, MRR/churn/expiry/refund maths, password hashing and sessions, the Bot API client against a mocked HTTP transport.
 - **API**: every route, including auth, throttling, plan remapping, CSV exports, the ingest endpoint with a wrong secret, and deleting a bot.
