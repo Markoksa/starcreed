@@ -197,3 +197,17 @@ def test_error_body_is_json(client):
     response = client.get("/api/me")
     assert response.status_code == 401
     assert response.json()["error"] == "sign in first"
+
+
+def test_session_cookie_is_secure_only_when_it_should_be(app):
+    from fastapi.testclient import TestClient
+
+    with TestClient(app, base_url="http://127.0.0.1") as loopback:
+        response = loopback.post("/api/login", json={"username": "admin", "password": "correct-horse-battery-9"})
+        cookie = response.headers["set-cookie"]
+        assert "httponly" in cookie.lower()
+        assert "secure" not in cookie.lower()
+
+    with TestClient(app, base_url="https://starcreed.example") as remote:
+        response = remote.post("/api/login", json={"username": "admin", "password": "correct-horse-battery-9"})
+        assert "secure" in response.headers["set-cookie"].lower()

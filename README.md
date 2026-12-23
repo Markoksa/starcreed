@@ -52,6 +52,8 @@ docker logs starcreed           # the generated password is printed once
 
 Open `http://127.0.0.1:8000`, sign in as `admin`, and paste a bot token from [@BotFather](https://t.me/BotFather). Starcreed calls `getMe` to check it, then pulls the first 100 transactions.
 
+The password is printed once, by whichever command created the login: `demo` and `run` both print it on a fresh data folder. If you lose it, `python -m starcreed passwd` prints a new one.
+
 ### What the bot token can do
 
 A bot token is full control of that bot. Anyone holding it can read the bot's updates, send messages as the bot, change its commands, and read its Star history.
@@ -86,7 +88,7 @@ def forward_update(update: dict) -> None:
         httpx.post(INGEST, json=update, timeout=5)
 ```
 
-The URL carries its own secret, so it needs no other auth. Do not point `setWebhook` at it directly unless the bot has no other consumer, or your bot stops receiving updates.
+That URL is a **write credential**: anyone holding it can inject fake payments into your dashboard. Treat it like a password, keep it out of public repos, and rotate it by deleting and re-adding the bot if it leaks. It carries its own secret, so it needs no other auth. Do not point `setWebhook` at it directly unless the bot has no other consumer, or your bot stops receiving updates.
 
 ## The numbers, defined
 
@@ -95,7 +97,7 @@ The URL carries its own secret, so it needs no other auth. Do not point `setWebh
 | MRR | Sum over active subscribers of `price × 30 / period days`. A 1,000 Star yearly plan contributes 82.19 a month, the way RevenueCat normalises MRR. |
 | Active subscribers | Subscribers whose paid term ends in the future and who are not refunded. |
 | Expiring in 7 days | Active subscribers whose term ends within seven days, with the MRR they represent. |
-| Refunds | Refund transactions in the window. The refunded Stars are reversed onto the original payment, and the subscriber leaves MRR. |
+| Refunds | Refund transactions in the window, matched to the payment they reverse by charge id. That term leaves MRR; if the subscriber has paid again since, the later term stays. |
 | Churn | Subscribers whose paid term ended inside the window and who have not renewed since, divided by the subscribers active when the window opened. |
 | Net | Collected minus refunded, in Stars. |
 | MRR movement | Terms that started in the window minus terms that lapsed, in monthly value. |
@@ -112,11 +114,11 @@ pip install -r requirements.txt pytest
 python -m pytest -q
 ```
 
-95 tests, all passing, split three ways:
+127 tests, all passing, split three ways:
 
 - **Unit**: transaction and update normalisation, plan matching, term building, MRR/churn/expiry/refund maths, password hashing and sessions, the Bot API client against a mocked HTTP transport.
 - **API**: every route, including auth, throttling, plan remapping, CSV exports, the ingest endpoint with a wrong secret, and deleting a bot.
-- **End to end**: the real server started the way a user starts it, driven over HTTP through connect, sync, plan creation, ingest, export and delete, plus the demo command.
+- **End to end**: the real server started the way a user starts it, driven over HTTP through connect, sync, plan creation, ingest, export and delete, plus the demo command and a run of the README's own quick start from an empty folder.
 
 CI runs the suite on Ubuntu and Windows, on Python 3.10, 3.11 and 3.12.
 
@@ -127,7 +129,7 @@ CI runs the suite on Ubuntu and Windows, on Python 3.10, 3.11 and 3.12.
 - **`getStarTransactions` covers Stars only.** Card or crypto sales through a payment provider need the forwarding path, or a different tool.
 - **One login for all bots.** Multiple bots are supported, roles and teams are not.
 - **SQLite, single process.** Comfortable to a few hundred thousand transactions. Run one Starcreed instance per database; the nightly pull is a thread inside it.
-- **Refund matching** relies on Telegram's rule that a refund transaction reuses the original charge id.
+- **Refund matching** relies on Telegram's rule that a refund reuses the original charge id, so a refund reverses the term that charge created and nothing else.
 - **The demo is a snapshot** of a synthetic shop recorded at build time, not live Telegram data.
 
 ## Screenshots

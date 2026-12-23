@@ -170,3 +170,26 @@ def test_ingest_transactions_counts(db, bot):
     assert result["payments"] == 2
     assert result["refunds"] == 1
     assert result["skipped"] == 1
+
+
+def test_refunding_an_older_payment_keeps_the_later_term(db, bot):
+    add_plans(db, bot["id"])
+    ingest_payments(db, bot["id"], [tx(700, 120, NOW - 20 * DAY, payload="sub_monthly:700", txid="chg_700a")])
+    ingest_payments(db, bot["id"], [tx(700, 120, NOW - 5 * DAY, payload="sub_monthly:700", txid="chg_700b")])
+    ingest_payments(db, bot["id"], [tx(700, -120, NOW - 2 * DAY, payload="sub_monthly:700", txid="chg_700a")])
+    sub = db.get_subscriber(bot["id"], 700)
+    assert sub["status"] == "active"
+    assert sub["monthly_stars"] == 120
+    assert sub["stars_refunded"] == 120
+    assert db.find_transaction(bot["id"], "chg_700a")["refunded"] == 1
+    assert db.find_transaction(bot["id"], "chg_700b")["refunded"] == 0
+
+
+def test_refunding_the_latest_payment_removes_the_subscriber_from_mrr(db, bot):
+    add_plans(db, bot["id"])
+    ingest_payments(db, bot["id"], [tx(701, 120, NOW - 20 * DAY, payload="sub_monthly:701", txid="chg_701a")])
+    ingest_payments(db, bot["id"], [tx(701, 120, NOW - 5 * DAY, payload="sub_monthly:701", txid="chg_701b")])
+    ingest_payments(db, bot["id"], [tx(701, -120, NOW - 2 * DAY, payload="sub_monthly:701", txid="chg_701b")])
+    sub = db.get_subscriber(bot["id"], 701)
+    assert sub["status"] == "refunded"
+    assert sub["monthly_stars"] == 0

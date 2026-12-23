@@ -129,29 +129,51 @@ def apply_payment(db, rec: dict, plans: list[dict], now: int | None = None) -> d
 
 
 def apply_refund(db, rec: dict) -> None:
-    """A refund cancels the payment it reverses and takes the subscriber out of MRR."""
+    """Reverse the payment this refund names, by charge id, and only that payment.
+
+    Telegram reuses the original charge id on a refund, so the payment being
+    reversed is unambiguous. If the subscriber has paid again since, the later
+    term survives and they stay in MRR.
+    """
     db.mark_refunded(rec["bot_id"], rec["tg_id"])
     if not rec.get("user_id"):
         return
     existing = db.get_subscriber(rec["bot_id"], rec["user_id"])
     if not existing:
         return
-    db.upsert_subscriber(
-        {
-            "bot_id": rec["bot_id"],
-            "user_id": rec["user_id"],
-            "username": rec.get("username") or existing.get("username"),
-            "display_name": rec.get("display_name") or existing.get("display_name"),
-            "plan_id": existing.get("plan_id"),
-            "status": "refunded",
-            "last_payment_at": existing.get("last_payment_at"),
-            "expires_at": existing.get("expires_at"),
-            "monthly_stars": 0,
-            "payments": existing.get("payments") or 0,
-            "stars_paid": existing.get("stars_paid") or 0,
-            "stars_refunded": int(existing.get("stars_refunded") or 0) + abs(rec["amount"]),
-        }
+    refunded = db.find_transaction(rec["bot_id"], rec["tg_id"], "payment")
+    later = db.one(
+        "SELECT * FROM transactions WHERE bot_id = ? AND user_id = ? AND kind = 'payment' AND ts > ? "
+        "ORDER BY ts DESC LIMIT 1",
+        (rec["bot_id"], rec["user_id"], int((refunded or {}).get("ts") or rec["ts"])),
     )
+    stars_refunded = int(existing.get("stars_refunded") or 0) + abs(rec["amount"])
+    row = {
+        "bot_id": rec["bot_id"],
+        "user_id": rec["user_id"],
+        "username": existing.get("username"),
+        "display_name": existing.get("display_name"),
+        "plan_id": existing.get("plan_id"),
+        "status": "refunded",
+        "last_payment_at": existing.get("last_payment_at"),
+        "expires_at": existing.get("expires_at"),
+        "monthly_stars": 0,
+        "payments": existing.get("payments") or 0,
+        "stars_paid": existing.get("stars_paid") or 0,
+        "stars_refunded": stars_refunded,
+    }
+    if later:
+        plan = plans_mod.match(db.plans(rec["bot_id"]), later.get("payload"))
+        period = later.get("period_days") or (plan or {}).get("period_days") or 30
+        row.update(
+            {
+                "plan_id": later.get("plan_id"),
+                "status": "active",
+                "last_payment_at": later["ts"],
+                "monthly_stars": plans_mod.monthly_value(later["amount"], period),
+            }
+        )
+    db.upsert_subscriber(row)
 
 
 def ingest_transactions(db, bot_id: str, txs: list[dict], now: int | None = None) -> dict:

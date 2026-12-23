@@ -80,15 +80,17 @@ def terms(db, bot_id: str) -> list[dict]:
                 "start": start,
                 "end": end,
                 "stars": int(tx["amount"]),
+                "tg_id": tx.get("tg_id"),
                 "plan_id": tx.get("plan_id"),
                 "monthly": round(int(tx["amount"]) * 30.0 / max(1.0, (end - start) / DAY), 2),
                 "refunded": 0,
             }
         )
     for refund in refunds:
-        user_terms = [t for t in out if t["user_id"] == int(refund["user_id"]) and t["start"] <= int(refund["ts"])]
-        if user_terms:
-            user_terms[-1]["refunded"] = 1
+        for term in out:
+            if term["user_id"] == int(refund["user_id"]) and term["tg_id"] == refund.get("tg_id"):
+                term["refunded"] = 1
+                break
     return out
 
 

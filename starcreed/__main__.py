@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import secrets
 import sys
 from pathlib import Path
 
@@ -32,7 +33,11 @@ def cmd_run(args) -> int:
     if password:
         print(f"Sign in as {app.state.admin_user} with this password, shown once: {password}", flush=True)
     else:
-        print(f"Sign in as {app.state.admin_user}", flush=True)
+        print(
+            f"Sign in as {app.state.admin_user} with the password from the first run on this data folder. "
+            "Lost it? Run: python -m starcreed passwd",
+            flush=True,
+        )
     if settings.fixtures:
         print(f"Fixture mode: replaying recorded Telegram responses from {settings.fixtures}", flush=True)
     import uvicorn
@@ -41,8 +46,33 @@ def cmd_run(args) -> int:
     return 0
 
 
+DEMO_FIXTURE_CANDIDATES = (
+    # a source checkout: <repo>/starcreed/__main__.py -> <repo>/fixtures/demo
+    Path(__file__).resolve().parent.parent / "fixtures" / "demo",
+    # an installed wheel: setuptools data-files under sys.prefix/share
+    Path(sys.prefix) / "share" / "starcreed" / "fixtures" / "demo",
+)
+
+
+def demo_fixtures() -> str | None:
+    for candidate in DEMO_FIXTURE_CANDIDATES:
+        if (candidate / "getme.json").is_file():
+            return str(candidate)
+    return None
+
+
 def cmd_demo(args) -> int:
-    args.fixtures = args.fixtures or str(Path(__file__).resolve().parent.parent / "fixtures" / "demo")
+    if not args.fixtures:
+        found = demo_fixtures()
+        if not found:
+            print(
+                "demo fixtures not found next to this install; download the source release "
+                "(the .tar.gz from the release page) and run the demo from there, "
+                "or pass --fixtures PATH",
+                file=sys.stderr,
+            )
+            return 2
+        args.fixtures = found
     args.no_scheduler = True
     settings = _settings(args)
     app = create_app(settings, start_scheduler=False)
@@ -64,6 +94,15 @@ def cmd_demo(args) -> int:
 
         LiveShop(service.db, bot["id"], interval=args.live_interval).start()
     print(f"Starcreed demo on http://{args.host}:{args.port} (fixture data, no bot needed)", flush=True)
+    demo_password = app.state.generated_password
+    if demo_password:
+        print(f"Sign in as {app.state.admin_user} with this password, shown once: {demo_password}", flush=True)
+    else:
+        print(
+            f"Sign in as {app.state.admin_user} with the password from the first run on this data folder. "
+            "Lost it? Run: python -m starcreed passwd",
+            flush=True,
+        )
     if not args.still:
         print(f"Demo shop: a new payment lands every {args.live_interval}s so the numbers move.", flush=True)
     import uvicorn
@@ -84,6 +123,26 @@ def cmd_sync(args) -> int:
         state = "error" if row.get("error") else "ok"
         print(f"{row['name']}: {state} added={row['added']} pages={row['pages']}" + (f" error={row['error']}" if row.get("error") else ""))
     return 0 if all(not row.get("error") for row in results) else 2
+
+
+def cmd_passwd(args) -> int:
+    from . import auth
+    from .store import DB
+
+    settings = _settings(args)
+    db = DB(settings.db_path)
+    row = db.one("SELECT username FROM users LIMIT 1")
+    if not row:
+        print("no login exists yet on this data folder; run `python -m starcreed run` once", file=sys.stderr)
+        return 1
+    password = args.password or secrets.token_urlsafe(12)
+    problem = password_problem(password)
+    if problem:
+        print(f"refusing that password: {problem}", file=sys.stderr)
+        return 2
+    db.x("UPDATE users SET pw_hash = ? WHERE username = ?", (auth.hash_password(password), row["username"]))
+    print(f"New password for {row['username']}, shown once: {password}", flush=True)
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -114,6 +173,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     sync = sub.add_parser("sync", parents=[common], help="pull once and exit")
     sync.set_defaults(func=cmd_sync)
+
+    passwd = sub.add_parser("passwd", parents=[common], help="set a new login password")
+    passwd.set_defaults(func=cmd_passwd)
     return parser
 
 

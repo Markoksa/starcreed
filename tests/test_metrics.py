@@ -145,3 +145,13 @@ def test_overview_shape(scenario):
     assert set(["kpis", "series", "by_plan", "expiring", "recent", "telegram"]).issubset(data)
     assert len(data["expiring"]) == 1
     assert data["expiring"][0]["user_id"] == 4
+
+
+def test_churn_ignores_a_term_that_was_refunded_by_charge_id(db, bot):
+    add_plans(db, bot["id"])
+    ingest_payments(db, bot["id"], [tx(11, 120, NOW - 40 * DAY, payload="sub_monthly:11", txid="chg_11a")])
+    ingest_payments(db, bot["id"], [tx(11, 120, NOW - 5 * DAY, payload="sub_monthly:11", txid="chg_11b")])
+    ingest_payments(db, bot["id"], [tx(11, -120, NOW - 3 * DAY, payload="sub_monthly:11", txid="chg_11a")])
+    rows = metrics.terms(db, bot["id"])
+    assert [r["refunded"] for r in rows] == [1, 0]
+    assert metrics.churn_window(db, bot["id"], NOW, 30)["count"] == 0

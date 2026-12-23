@@ -137,3 +137,69 @@ def test_demo_command_seeds_a_mapped_fleet(tmp_path):
             proc.wait(timeout=10)
         except subprocess.TimeoutExpired:
             proc.kill()
+
+
+def _wait_for_line(path: Path, needle: str, timeout: float = 40.0) -> str:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if path.exists():
+            for line in path.read_text(errors="replace").splitlines():
+                if needle in line:
+                    return line.split(needle, 1)[1].strip()
+        time.sleep(0.2)
+    raise AssertionError(f"{needle!r} never appeared in {path}")
+
+
+def test_quick_start_demo_prints_a_password_that_works(tmp_path):
+    """The README's first command, from a clean folder, then sign in with what it printed."""
+    port = free_port()
+    data = tmp_path / "quick"
+    log = tmp_path / "demo.log"
+    env = {k: v for k, v in os.environ.items() if k != "STARCREED_PASSWORD"}
+    with log.open("w") as handle:
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "starcreed", "demo", "--data", str(data), "--port", str(port),
+             "--fixtures", str(FIXTURES / "demo"), "--still", "--log-level", "error"],
+            cwd=str(ROOT), env=env, stdout=handle, stderr=subprocess.STDOUT,
+        )
+    try:
+        password = _wait_for_line(log, "shown once:")
+        assert len(password) >= 12
+        base = f"http://127.0.0.1:{port}"
+        wait_for(base + "/api/healthz")
+        assert httpx.post(base + "/api/login", json={"username": "admin", "password": password}).status_code == 200
+        assert httpx.post(base + "/api/login", json={"username": "admin", "password": "wrong"}).status_code == 401
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+
+
+def test_passwd_resets_a_lost_password(tmp_path):
+    data = tmp_path / "reset"
+    env = {k: v for k, v in os.environ.items() if k != "STARCREED_PASSWORD"}
+    first = subprocess.run(
+        [sys.executable, "-m", "starcreed", "passwd", "--data", str(data)],
+        cwd=str(ROOT), env=env, capture_output=True, text=True,
+    )
+    assert first.returncode == 1  # nothing to reset before the first run
+    from starcreed import auth
+    from starcreed.store import DB
+
+    db = DB(data / "starcreed.db")
+    db.x("INSERT INTO users (username, pw_hash, created_at) VALUES (?, ?, ?)",
+         ("admin", auth.hash_password("original-password-1"), "2026-12-23T00:00:00+00:00"))
+    db.close()
+    second = subprocess.run(
+        [sys.executable, "-m", "starcreed", "passwd", "--data", str(data)],
+        cwd=str(ROOT), env=env, capture_output=True, text=True,
+    )
+    assert second.returncode == 0, second.stderr
+    new_password = second.stdout.split("shown once:", 1)[1].strip()
+    check = DB(data / "starcreed.db")
+    row = check.one("SELECT pw_hash FROM users WHERE username = 'admin'")
+    check.close()
+    assert auth.verify_password(new_password, row["pw_hash"])
+    assert not auth.verify_password("original-password-1", row["pw_hash"])

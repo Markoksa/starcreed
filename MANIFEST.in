@@ -1,0 +1,7 @@
+include README.md
+include LICENSE
+include requirements.txt
+include Dockerfile
+include .dockerignore
+recursive-include fixtures *.json
+recursive-include tests *.py

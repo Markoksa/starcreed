@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__, auth, csvio, ingest, metrics, plans as plans_mod, sync as sync_mod
-from .config import Settings, password_problem
+from .config import Settings, is_loopback, password_problem
 from .store import DB, Vault, new_id, now_iso
 from .telegram import FixtureClient, TelegramClient, TelegramError
 
@@ -145,7 +145,15 @@ def create_app(settings: Settings, start_scheduler: bool = True) -> FastAPI:
             service.login_failed(ip)
             raise HTTPException(401, "wrong username or password")
         token = service.sessions.issue(row["username"])
-        response.set_cookie(COOKIE, token, httponly=True, samesite="lax", max_age=settings.session_hours * 3600)
+        secure = request.url.scheme == "https" or not is_loopback(request.url.hostname or "")
+        response.set_cookie(
+            COOKIE,
+            token,
+            httponly=True,
+            samesite="lax",
+            secure=secure,
+            max_age=settings.session_hours * 3600,
+        )
         return {"ok": True, "user": row["username"]}
 
     @app.post("/api/logout")

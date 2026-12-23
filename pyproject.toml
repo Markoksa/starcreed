@@ -30,6 +30,9 @@ packages = ["starcreed"]
 [tool.setuptools.package-data]
 starcreed = ["static/*"]
 
+[tool.setuptools.data-files]
+"share/starcreed/fixtures/demo" = ["fixtures/demo/*.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
