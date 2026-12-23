@@ -1,3 +1,4 @@
+import os
 import time
 
 import pytest
@@ -51,7 +52,8 @@ def test_session_key_is_persistent(tmp_path):
     first = auth.load_or_create_key(path)
     second = auth.load_or_create_key(path)
     assert first == second and len(first) == 32
-    assert path.stat().st_mode & 0o777 == 0o600
+    if os.name != "nt":  # Windows has no POSIX mode bits to assert on
+        assert path.stat().st_mode & 0o777 == 0o600
 
 
 def test_ensure_user_creates_once(tmp_path):
