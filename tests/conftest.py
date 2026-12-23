@@ -30,7 +30,7 @@ def bot(db):
 
 @pytest.fixture
 def settings(tmp_path):
-    return Settings(data_dir=tmp_path / "data", fixtures=FIXTURES, sync_hours=24, first_password="test-password").prepare()
+    return Settings(data_dir=tmp_path / "data", fixtures=FIXTURES, sync_hours=24, first_password="correct-horse-battery-9").prepare()
 
 
 @pytest.fixture
@@ -50,7 +50,7 @@ def client(app):
 
 @pytest.fixture
 def logged_in(client):
-    response = client.post("/api/login", json={"username": "admin", "password": "test-password"})
+    response = client.post("/api/login", json={"username": "admin", "password": "correct-horse-battery-9"})
     assert response.status_code == 200, response.text
     return client
 

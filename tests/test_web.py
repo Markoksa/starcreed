@@ -20,7 +20,7 @@ def test_login_rejects_wrong_password(client):
 
 
 def test_login_then_me(client):
-    assert client.post("/api/login", json={"username": "admin", "password": "test-password"}).status_code == 200
+    assert client.post("/api/login", json={"username": "admin", "password": "correct-horse-battery-9"}).status_code == 200
     body = client.get("/api/me").json()
     assert body["user"] == "admin" and body["fixtures"] is True
 
@@ -29,7 +29,7 @@ def test_login_is_throttled_after_five_failures(client):
     for _ in range(5):
         assert client.post("/api/login", json={"username": "admin", "password": "wrong"}).status_code == 401
     assert client.post("/api/login", json={"username": "admin", "password": "wrong"}).status_code == 429
-    assert client.post("/api/login", json={"username": "admin", "password": "test-password"}).status_code == 429
+    assert client.post("/api/login", json={"username": "admin", "password": "correct-horse-battery-9"}).status_code == 429
 
 
 def test_logout_clears_session(logged_in):

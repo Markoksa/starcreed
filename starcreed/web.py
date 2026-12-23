@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__, auth, csvio, ingest, metrics, plans as plans_mod, sync as sync_mod
-from .config import Settings
+from .config import Settings, password_problem
 from .store import DB, Vault, new_id, now_iso
 from .telegram import FixtureClient, TelegramClient, TelegramError
 
@@ -107,6 +107,10 @@ def ensure_user(db: DB, password: str | None) -> tuple[str, str | None]:
 
 def create_app(settings: Settings, start_scheduler: bool = True) -> FastAPI:
     settings.prepare()
+    if settings.first_password and password_problem(settings.first_password):
+        raise ValueError(
+            f"refusing to create the login with that password: {password_problem(settings.first_password)}"
+        )
     service = Service(settings)
     app = FastAPI(title="Starcreed", version=__version__, docs_url=None, redoc_url=None)
     app.state.service = service

@@ -14,4 +14,4 @@ USER starcreed
 
 EXPOSE 8000
 VOLUME ["/data"]
-CMD ["python", "-m", "starcreed", "run", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "-m", "starcreed", "run", "--host", "0.0.0.0", "--allow-remote", "--port", "8000"]

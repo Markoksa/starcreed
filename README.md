@@ -27,23 +27,40 @@ Self-hosted, one command, one SQLite file. Starcreed reads the Star history your
 
 ## Quick start
 
-Docker:
-
-```bash
-docker build -t starcreed .
-docker run -d --name starcreed -p 8000:8000 -v starcreed:/data -e STARCREED_PASSWORD=change-me starcreed
-```
-
-From source:
+Start with the demo. It needs no bot and no token, and it runs the whole dashboard on a recorded sample shop:
 
 ```bash
 pip install -r requirements.txt
-STARCREED_PASSWORD=change-me python -m starcreed run
+python -m starcreed demo        # http://127.0.0.1:8000
 ```
 
-Open `http://localhost:8000`, sign in as `admin`, paste a bot token from [@BotFather](https://t.me/BotFather). Starcreed calls `getMe` to check the token, then pulls the first 100 transactions straight away.
+Then connect your own bot. Leave the password unset and Starcreed generates a strong one, prints it once in the terminal, and stores only its hash:
 
-Want to look before you connect anything? `python -m starcreed demo` runs the whole dashboard on a recorded sample shop, and a simulated payment lands every few seconds so the numbers move.
+```bash
+python -m starcreed run         # http://127.0.0.1:8000
+```
+
+Docker, published on your own machine only:
+
+```bash
+docker build -t starcreed .
+docker run -d --name starcreed -p 127.0.0.1:8000:8000 -v starcreed:/data starcreed
+docker logs starcreed           # the generated password is printed once
+```
+
+Open `http://127.0.0.1:8000`, sign in as `admin`, and paste a bot token from [@BotFather](https://t.me/BotFather). Starcreed calls `getMe` to check it, then pulls the first 100 transactions.
+
+### What the bot token can do
+
+A bot token is full control of that bot. Anyone holding it can read the bot's updates, send messages as the bot, change its commands, and read its Star history.
+
+Starcreed uses the token for three read-only calls, `getStarTransactions`, `getMyStarBalance` and `getMe`, and never calls anything that writes. Treat it as a full-control credential anyway: it sits in the database, encrypted with a key file next to it, so keep `data/` private, and if you ever think it leaked, revoke it in @BotFather and paste the new one.
+
+### Exposing it beyond localhost
+
+Starcreed listens on `127.0.0.1` and refuses to bind anything else unless you pass `--allow-remote`. That is deliberate: the page you paste a bot token into should not be reachable from a coffee shop wifi.
+
+If you do want it on a server, put it behind a reverse proxy with TLS (Caddy, nginx, Tailscale, Cloudflare Tunnel), keep the proxy on loopback, and use a long password. `--allow-remote` prints a warning when it starts. The container image passes it because a container has to listen on `0.0.0.0` to be reachable at all; the `-p 127.0.0.1:8000:8000` above keeps that port on your own machine.
 
 ## How it works
 

@@ -12,7 +12,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "fixtures"
-PASSWORD = "e2e-pass"
+PASSWORD = "e2e-run-strong-password"
 
 
 def free_port() -> int:

@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from .config import Settings, settings_from_env
+from .config import Settings, is_loopback, password_problem
 from .sync import sync_all
 from .web import create_app
 
@@ -28,10 +28,13 @@ def cmd_run(args) -> int:
     settings = _settings(args)
     app = create_app(settings, start_scheduler=not args.no_scheduler)
     password = app.state.generated_password
-    print(f"Starcreed {__version__} on http://{args.host}:{args.port}")
-    print(f"Sign in as {app.state.admin_user}" + (f" with the password {password}" if password else ""))
+    print(f"Starcreed {__version__} on http://{args.host}:{args.port}", flush=True)
+    if password:
+        print(f"Sign in as {app.state.admin_user} with this password, shown once: {password}", flush=True)
+    else:
+        print(f"Sign in as {app.state.admin_user}", flush=True)
     if settings.fixtures:
-        print(f"Fixture mode: replaying recorded Telegram responses from {settings.fixtures}")
+        print(f"Fixture mode: replaying recorded Telegram responses from {settings.fixtures}", flush=True)
     import uvicorn
 
     uvicorn.run(app, host=args.host, port=args.port, log_level=args.log_level)
@@ -60,9 +63,9 @@ def cmd_demo(args) -> int:
         from .demo import LiveShop
 
         LiveShop(service.db, bot["id"], interval=args.live_interval).start()
-    print(f"Starcreed demo on http://{args.host}:{args.port} (fixture data, no bot needed)")
+    print(f"Starcreed demo on http://{args.host}:{args.port} (fixture data, no bot needed)", flush=True)
     if not args.still:
-        print(f"Demo shop: a new payment lands every {args.live_interval}s so the numbers move.")
+        print(f"Demo shop: a new payment lands every {args.live_interval}s so the numbers move.", flush=True)
     import uvicorn
 
     uvicorn.run(app, host=args.host, port=args.port, log_level=args.log_level)
@@ -98,12 +101,14 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--host", default="127.0.0.1")
     run.add_argument("--port", type=int, default=8000)
     run.add_argument("--no-scheduler", action="store_true", help="do not pull on a timer")
+    run.add_argument("--allow-remote", action="store_true", help="allow binding an address other than loopback")
     run.set_defaults(func=cmd_run)
 
     demo = sub.add_parser("demo", parents=[common], help="run with recorded sample data")
     demo.add_argument("--host", default="127.0.0.1")
     demo.add_argument("--port", type=int, default=8000)
     demo.add_argument("--still", action="store_true", help="do not simulate new payments")
+    demo.add_argument("--allow-remote", action="store_true", help="allow binding an address other than loopback")
     demo.add_argument("--live-interval", type=float, default=6.0, help="seconds between simulated payments")
     demo.set_defaults(func=cmd_demo)
 
@@ -114,6 +119,32 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    host = getattr(args, "host", "127.0.0.1")
+    if not is_loopback(host) and not getattr(args, "allow_remote", False):
+        print(
+            f"refusing to listen on {host}: that address is reachable from other machines.\n"
+            "This dashboard holds bot tokens and takes a login. Start it on 127.0.0.1 and put a\n"
+            "reverse proxy with TLS in front of it, or pass --allow-remote if you really mean to\n"
+            "expose it directly.",
+            file=sys.stderr,
+        )
+        return 2
+    if not is_loopback(host):
+        print(
+            f"WARNING: listening on {host}. Anyone who can reach this port can try the login.\n"
+            "Keep the password strong, serve it over TLS through a proxy, and do not expose it to the open internet.",
+            file=sys.stderr,
+        )
+    if args.password:
+        problem = password_problem(args.password)
+        if problem:
+            print(
+                f"refusing to start with that password: {problem}.\n"
+                "Use at least 12 characters that are not a known example, or leave STARCREED_PASSWORD\n"
+                "unset and Starcreed will generate one and print it once.",
+                file=sys.stderr,
+            )
+            return 2
     return args.func(args)
 
 

@@ -2,9 +2,40 @@
 
 from __future__ import annotations
 
+import ipaddress
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
+
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+MIN_PASSWORD_LENGTH = 12
+WEAK_PASSWORDS = {
+    "change-me", "changeme", "change_me", "change-me-please", "password", "passw0rd",
+    "admin", "administrator", "starcreed", "demo", "secret", "123456", "1234567890",
+    "example", "letmein", "test", "test-password", "qwerty",
+}
+
+
+def is_loopback(host: str) -> bool:
+    """True only for an address that cannot be reached from another machine."""
+    host = (host or "").strip().lower()
+    if host in LOOPBACK_HOSTS:
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def password_problem(password: str | None) -> str | None:
+    """Why this bootstrap password is not acceptable, or None when it is."""
+    if not password:
+        return "empty"
+    if password.strip().lower() in WEAK_PASSWORDS:
+        return "it is a well-known example password"
+    if len(password) < MIN_PASSWORD_LENGTH:
+        return f"it is shorter than {MIN_PASSWORD_LENGTH} characters"
+    return None
 
 
 @dataclass
