@@ -13,6 +13,8 @@ Self-hosted, one command, one SQLite file. Starcreed reads the Star history your
 [![MIT](https://img.shields.io/badge/licence-MIT-8a6a2f.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-8a6a2f.svg)](pyproject.toml)
 
+[Latest release: v1.0.1](https://github.com/Markoksa/starcreed/releases/tag/v1.0.1)
+
 ![Starcreed overview, dark](docs/screenshots/overview-desktop-dark.png)
 
 ## What it answers
