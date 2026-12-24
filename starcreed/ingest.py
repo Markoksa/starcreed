@@ -165,29 +165,26 @@ def apply_payment(db, rec: dict, plans: list[dict], now: int | None = None) -> d
     return row
 
 
-def apply_refund(db, rec: dict) -> None:
-    """Reverse the payment this refund names, by charge id, and only that payment.
+def rebuild_subscriber(db, bot_id: str, user_id: int) -> dict | None:
+    """Rebuild one subscriber from their payment history, ignoring refunded charges.
 
-    Telegram reuses the original charge id on a refund, so the payment being
-    reversed is unambiguous. If the subscriber has paid again since, the later
-    term survives and they stay in MRR.
+    A refund reverses one paid term, not the person. If they still have an earlier
+    term running, that term keeps them active, with its own expiry and monthly
+    value; only when nothing unrefunded is left do they leave MRR. Reading the
+    history instead of adjusting the row by hand also keeps the subscriber in step
+    with the terms the churn and movement numbers are built from.
     """
-    db.mark_refunded(rec["bot_id"], rec["tg_id"])
-    if not rec.get("user_id"):
-        return
-    existing = db.get_subscriber(rec["bot_id"], rec["user_id"])
+    existing = db.get_subscriber(bot_id, user_id)
     if not existing:
-        return
-    refunded = db.find_transaction(rec["bot_id"], rec["tg_id"], "payment")
-    later = db.one(
-        "SELECT * FROM transactions WHERE bot_id = ? AND user_id = ? AND kind = 'payment' AND ts > ? "
-        "ORDER BY ts DESC LIMIT 1",
-        (rec["bot_id"], rec["user_id"], int((refunded or {}).get("ts") or rec["ts"])),
+        return None
+    plans = {p["id"]: p for p in db.plans(bot_id)}
+    payments = db.q(
+        "SELECT * FROM transactions WHERE bot_id = ? AND user_id = ? AND kind = 'payment' ORDER BY ts ASC",
+        (bot_id, user_id),
     )
-    stars_refunded = _refunded_stars(db, rec["bot_id"], rec["user_id"])
     row = {
-        "bot_id": rec["bot_id"],
-        "user_id": rec["user_id"],
+        "bot_id": bot_id,
+        "user_id": user_id,
         "username": existing.get("username"),
         "display_name": existing.get("display_name"),
         "plan_id": existing.get("plan_id"),
@@ -197,20 +194,39 @@ def apply_refund(db, rec: dict) -> None:
         "monthly_stars": 0,
         "payments": existing.get("payments") or 0,
         "stars_paid": existing.get("stars_paid") or 0,
-        "stars_refunded": stars_refunded,
+        "stars_refunded": _refunded_stars(db, bot_id, user_id),
     }
-    if later:
-        plan = plans_mod.match(db.plans(rec["bot_id"]), later.get("payload"))
-        period = later.get("period_days") or (plan or {}).get("period_days") or 30
+    end = 0
+    for payment in payments:
+        if payment.get("refunded"):
+            continue
+        plan = plans.get(payment.get("plan_id") or "") or {}
+        period = payment.get("period_days") or plan.get("period_days") or 30
+        start = max(int(payment["ts"]), end)
+        end = int(payment.get("subscription_expiration") or start + period * DAY)
         row.update(
             {
-                "plan_id": later.get("plan_id"),
+                "plan_id": payment.get("plan_id"),
                 "status": "active",
-                "last_payment_at": later["ts"],
-                "monthly_stars": plans_mod.monthly_value(later["amount"], period),
+                "last_payment_at": payment["ts"],
+                "expires_at": end,
+                "monthly_stars": plans_mod.monthly_value(payment["amount"], period),
             }
         )
     db.upsert_subscriber(row)
+    return row
+
+
+def apply_refund(db, rec: dict) -> None:
+    """Reverse the payment this refund names, by charge id, and only that payment.
+
+    Telegram reuses the original charge id on a refund, so the payment being
+    reversed is unambiguous. What the subscriber is left with comes from the
+    charges that were not refunded.
+    """
+    db.mark_refunded(rec["bot_id"], rec["tg_id"])
+    if rec.get("user_id"):
+        rebuild_subscriber(db, rec["bot_id"], int(rec["user_id"]))
 
 
 def ingest_transactions(db, bot_id: str, txs: list[dict], now: int | None = None) -> dict:

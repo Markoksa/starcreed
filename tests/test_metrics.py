@@ -155,3 +155,17 @@ def test_churn_ignores_a_term_that_was_refunded_by_charge_id(db, bot):
     rows = metrics.terms(db, bot["id"])
     assert [r["refunded"] for r in rows] == [1, 0]
     assert metrics.churn_window(db, bot["id"], NOW, 30)["count"] == 0
+
+
+def test_mrr_follows_the_term_that_survives_a_refunded_renewal(db, bot):
+    """Refunding a renewal must not zero a subscriber who still has paid days left."""
+    add_plans(db, bot["id"])
+    ingest_payments(db, bot["id"], [tx(12, 120, NOW - 20 * DAY, payload="sub_monthly:12", txid="chg_12a")])
+    ingest_payments(db, bot["id"], [tx(12, 120, NOW - 5 * DAY, payload="sub_monthly:12", txid="chg_12b")])
+    assert metrics.kpis(db, bot["id"], NOW)["mrr_stars"] == 120
+    ingest_payments(db, bot["id"], [tx(12, -120, NOW - 2 * DAY, payload="sub_monthly:12", txid="chg_12b")])
+    kpis = metrics.kpis(db, bot["id"], NOW)
+    assert kpis["mrr_stars"] == 120
+    assert kpis["active_subscribers"] == 1
+    assert kpis["refunds_count"] == 1
+    assert [r["state"] for r in metrics.subscriber_rows(db, bot["id"], now=NOW)] == ["active"]

@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS transactions (
 );
 CREATE INDEX IF NOT EXISTS tx_bot_ts ON transactions (bot_id, ts);
 CREATE INDEX IF NOT EXISTS tx_tg ON transactions (bot_id, tg_id);
+CREATE INDEX IF NOT EXISTS tx_user ON transactions (bot_id, user_id, ts);
 
 CREATE TABLE IF NOT EXISTS subscribers (
     id TEXT PRIMARY KEY,

@@ -185,14 +185,17 @@ def test_refunding_an_older_payment_keeps_the_later_term(db, bot):
     assert db.find_transaction(bot["id"], "chg_700b")["refunded"] == 0
 
 
-def test_refunding_the_latest_payment_removes_the_subscriber_from_mrr(db, bot):
+def test_refunding_a_renewal_keeps_the_term_that_is_still_running(db, bot):
+    """The refund takes back the renewal, not the days they already paid for."""
     add_plans(db, bot["id"])
     ingest_payments(db, bot["id"], [tx(701, 120, NOW - 20 * DAY, payload="sub_monthly:701", txid="chg_701a")])
     ingest_payments(db, bot["id"], [tx(701, 120, NOW - 5 * DAY, payload="sub_monthly:701", txid="chg_701b")])
     ingest_payments(db, bot["id"], [tx(701, -120, NOW - 2 * DAY, payload="sub_monthly:701", txid="chg_701b")])
     sub = db.get_subscriber(bot["id"], 701)
-    assert sub["status"] == "refunded"
-    assert sub["monthly_stars"] == 0
+    assert sub["status"] == "active"
+    assert sub["monthly_stars"] == 120
+    assert sub["expires_at"] == NOW + 10 * DAY
+    assert sub["stars_refunded"] == 120
 
 
 def test_newest_first_batch_leaves_refunded_charge_out_of_mrr(db, bot):

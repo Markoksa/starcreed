@@ -117,7 +117,7 @@ The login throttle counts failed attempts per client IP. Behind a reverse proxy 
 | MRR | Sum over active subscribers of `price × 30 / period days`. A 1,000 Star yearly plan contributes 82.19 a month, the way RevenueCat normalises MRR. |
 | Active subscribers | Subscribers whose paid term ends in the future and who are not refunded. |
 | Expiring in 7 days | Active subscribers whose term ends within seven days, with the MRR they represent. |
-| Refunds | Refund transactions in the window, matched to the payment they reverse by charge id. That term leaves MRR; if the subscriber has paid again since, the later term stays. |
+| Refunds | Refund transactions in the window, matched to the payment they reverse by charge id. That term leaves MRR, and the subscriber is rebuilt from the charges that were not refunded, so a later term stays and so does an earlier one that is still running. |
 | Churn | Subscribers whose paid term ended inside the window and who have not renewed since, divided by the subscribers active when the window opened. |
 | Net | Collected minus refunded, in Stars. |
 | MRR movement | Terms that started in the window minus terms that lapsed, in monthly value. |
@@ -134,7 +134,7 @@ pip install -r requirements.txt pytest
 python -m pytest -q
 ```
 
-132 tests, all passing, split three ways:
+137 tests, all passing, split three ways:
 
 - **Unit**: transaction and update normalisation, plan matching, term building, MRR/churn/expiry/refund maths, password hashing and sessions, the Bot API client against a mocked HTTP transport.
 - **API**: every route, including auth, throttling, plan remapping, CSV exports, the ingest endpoint with a wrong secret, and deleting a bot.
