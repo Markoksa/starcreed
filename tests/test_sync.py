@@ -5,7 +5,7 @@ import pytest
 from conftest import NOW, add_plans, tx
 from starcreed import sync
 from starcreed.ingest import DAY
-from starcreed.telegram import FixtureClient, TelegramError
+from starcreed.telegram import FixtureClient, TelegramError, TelegramThrottled
 
 
 class ChunkedClient:
@@ -130,3 +130,37 @@ def test_sync_applies_newest_first_pages_in_history_order(db, bot, monkeypatch):
     assert result["added"] == 4
     assert db.get_subscriber(bot["id"], 705)["status"] == "refunded"
     assert db.get_subscriber(bot["id"], 706)["expires_at"] == NOW + 45 * DAY
+
+
+class ThrottledClient:
+    """Serves the first page, then reports the rate limit Telegram would send."""
+
+    def __init__(self, rows, retry_after=30):
+        self.rows = rows
+        self.retry_after = retry_after
+        self.calls = 0
+
+    def get_star_transactions(self, offset=0, limit=100):
+        self.calls += 1
+        if self.calls > 1:
+            raise TelegramThrottled("Too Many Requests: retry after 30", self.retry_after)
+        return self.rows[offset : offset + limit]
+
+    def get_my_star_balance(self):
+        return {"amount": 40}
+
+
+def test_sync_keeps_what_it_pulled_before_a_throttle(db, bot, monkeypatch):
+    monkeypatch.setattr(sync, "PAGE_LIMIT", 2)
+    rows = [
+        tx(710, 120, NOW - DAY, payload="sub_monthly:710", txid="chg_710a"),
+        tx(711, 120, NOW - 2 * DAY, payload="sub_monthly:711", txid="chg_711a"),
+        tx(712, 120, NOW - 3 * DAY, payload="sub_monthly:712", txid="chg_712a"),
+    ]
+    result = sync.sync_bot(db, ThrottledClient(rows), bot["id"])
+    assert result["added"] == 2
+    assert db.count_transactions(bot["id"]) == 2
+    assert "rate-limited the pull after 1 page" in result["error"]
+    assert "try again in 30 seconds" in result["error"]
+    assert db.last_sync(bot["id"])["error"] == result["error"]
+    assert db.get_bot(bot["id"])["last_error"] == result["error"]

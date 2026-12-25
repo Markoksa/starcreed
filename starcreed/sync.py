@@ -7,10 +7,17 @@ import threading
 import time
 
 from . import ingest
-from .telegram import TelegramError
+from .telegram import TelegramError, TelegramThrottled
 
 PAGE_LIMIT = 100
 MAX_PAGES = 200
+
+
+def throttle_note(pages: int, retry_after: int | None) -> str:
+    """What to tell the user when Telegram asked us to slow down in the middle of a pull."""
+    wait = f"try again in {retry_after} seconds" if retry_after else "try again in a minute"
+    pulled = f"after {pages} page{'s' if pages != 1 else ''}" if pages else "before the first page"
+    return f"Telegram rate-limited the pull {pulled}; {wait}. What came through is saved."
 
 
 def sync_bot(db, client, bot_id: str, now: int | None = None) -> dict:
@@ -30,6 +37,8 @@ def sync_bot(db, client, bot_id: str, now: int | None = None) -> dict:
             if len(batch) < PAGE_LIMIT:
                 break
             offset += len(batch)
+    except TelegramThrottled as exc:
+        error = throttle_note(pages, exc.retry_after)
     except TelegramError as exc:
         error = str(exc)
     # One pass over the whole pull, so the pages cannot apply newer history before

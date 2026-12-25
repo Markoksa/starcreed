@@ -12,6 +12,14 @@ class TelegramError(RuntimeError):
     """The Bot API answered with ok=false, or could not be reached."""
 
 
+class TelegramThrottled(TelegramError):
+    """The Bot API asked us to slow down; retry_after is its own countdown in seconds."""
+
+    def __init__(self, message: str, retry_after: int | None = None):
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
 class TelegramClient:
     def __init__(self, token: str, base: str = "https://api.telegram.org", timeout: float = 20.0, transport=None):
         self.token = token
@@ -29,9 +37,14 @@ class TelegramClient:
         try:
             body = response.json()
         except ValueError as exc:
+            if response.status_code == 429:
+                raise TelegramThrottled("Telegram asked us to slow down") from exc
             raise TelegramError(f"Telegram returned HTTP {response.status_code}") from exc
         if not body.get("ok"):
             description = body.get("description") or f"HTTP {response.status_code}"
+            if response.status_code == 429 or body.get("error_code") == 429:
+                wait = (body.get("parameters") or {}).get("retry_after")
+                raise TelegramThrottled(str(description), int(wait) if wait else None)
             raise TelegramError(str(description))
         return body.get("result")
 
