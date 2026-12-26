@@ -359,7 +359,9 @@ function renderPlanSplit(rows) {
     const wrapper = el("div", "bar-row");
     const top = el("div", "bar-top");
     top.appendChild(el("span", "name", row.name));
-    top.appendChild(el("span", "val", stars(row.stars) + " ★ · " + row.payments + "× · " + Math.round((row.stars / total) * 100) + "%"));
+    const share = Math.round((row.stars / total) * 100) + "%";
+    const refunded = row.refunds ? " · " + stars(row.refunds) + " ★ refunded" : "";
+    top.appendChild(el("span", "val", stars(row.stars) + " ★ · " + row.payments + "× · " + share + refunded));
     wrapper.appendChild(top);
     const track = el("div", "bar-track");
     const fill = el("div", "bar-fill");

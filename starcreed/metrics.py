@@ -157,11 +157,10 @@ def by_plan(db, bot_id: str, now: int | None = None, days: int = 30) -> list[dic
     since = now - days * DAY
     plans = {p["id"]: p for p in db.plans(bot_id)}
     totals: dict[str, dict] = {}
-    for tx in db.transactions(bot_id, kind="payment", limit=100000):
-        if tx["ts"] < since:
-            continue
+
+    def entry_for(tx: dict) -> dict:
         key = tx.get("plan_id") or "unmapped"
-        entry = totals.setdefault(
+        return totals.setdefault(
             key,
             {
                 "plan_id": tx.get("plan_id"),
@@ -171,14 +170,19 @@ def by_plan(db, bot_id: str, now: int | None = None, days: int = 30) -> list[dic
                 "refunds": 0,
             },
         )
+
+    for tx in db.transactions(bot_id, kind="payment", limit=100000):
+        if tx["ts"] < since:
+            continue
+        entry = entry_for(tx)
         entry["stars"] += tx["amount"]
         entry["payments"] += 1
+    # A refund is revenue too, in the other direction: a plan whose only movement in
+    # the window is a refund still belongs in the table.
     for tx in db.transactions(bot_id, kind="refund", limit=100000):
         if tx["ts"] < since:
             continue
-        key = tx.get("plan_id") or "unmapped"
-        if key in totals:
-            totals[key]["refunds"] += abs(tx["amount"])
+        entry_for(tx)["refunds"] += abs(tx["amount"])
     rows = list(totals.values())
     for row in rows:
         row["net"] = row["stars"] - row["refunds"]

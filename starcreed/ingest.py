@@ -242,10 +242,12 @@ def ingest_transactions(db, bot_id: str, txs: list[dict], now: int | None = None
         if rec is None or rec["kind"] == "other":
             skipped += 1
             continue
-        if rec["kind"] == "payment":
+        if rec["kind"] in ("payment", "refund"):
+            # A refund carries the payload of the payment it reverses, so it can be
+            # attributed to the same plan and shown next to it in the table.
             plan = plans_mod.match(plans, rec.get("payload"))
             rec["plan_id"] = (plan or {}).get("id")
-            if not rec.get("period_days") and plan:
+            if rec["kind"] == "payment" and not rec.get("period_days") and plan:
                 rec["period_days"] = plan["period_days"]
         if not db.add_transaction(rec):
             if rec["kind"] == "payment" and rec.get("subscription_expiration"):
@@ -280,19 +282,25 @@ def _upgrade_expiry(db, rec: dict) -> None:
             )
 
 
+def _remap_kind(db, bot_id: str, plans: list[dict], kind: str) -> int:
+    changed = 0
+    for tx in db.transactions(bot_id, kind=kind, limit=100000):
+        plan_id = (plans_mod.match(plans, tx.get("payload")) or {}).get("id")
+        if plan_id != tx.get("plan_id"):
+            db.x("UPDATE transactions SET plan_id = ? WHERE id = ?", (plan_id, tx["id"]))
+            changed += 1
+    return changed
+
+
 def remap_transactions(db, bot_id: str) -> int:
-    """Re-match stored payments to plans after plans are added or edited.
+    """Re-match stored payments and refunds to plans after plans are added or edited.
 
     Real usage connects the bot first and defines plans second, so this keeps the
     history from staying "unmapped" forever.
     """
     plans = db.plans(bot_id)
-    changed = 0
-    for tx in db.transactions(bot_id, kind="payment", limit=100000):
-        plan_id = (plans_mod.match(plans, tx.get("payload")) or {}).get("id")
-        if plan_id != tx.get("plan_id"):
-            db.x("UPDATE transactions SET plan_id = ? WHERE id = ?", (plan_id, tx["id"]))
-            changed += 1
+    changed = _remap_kind(db, bot_id, plans, "payment")
+    changed += _remap_kind(db, bot_id, plans, "refund")
     for sub in db.subscribers(bot_id):
         last = db.one(
             "SELECT * FROM transactions WHERE bot_id = ? AND user_id = ? AND kind = 'payment' "
@@ -315,10 +323,10 @@ def ingest_update(db, bot_id: str, update: dict, now: int | None = None) -> dict
     if rec is None:
         return {"added": False, "reason": "no successful_payment or refunded_payment in update"}
     plans = db.plans(bot_id)
-    if rec["kind"] == "payment":
+    if rec["kind"] in ("payment", "refund"):
         plan = plans_mod.match(plans, rec.get("payload"))
         rec["plan_id"] = (plan or {}).get("id")
-        if not rec.get("period_days") and plan:
+        if rec["kind"] == "payment" and not rec.get("period_days") and plan:
             rec["period_days"] = plan["period_days"]
     if not db.add_transaction(rec):
         if rec["kind"] == "payment" and rec.get("subscription_expiration"):

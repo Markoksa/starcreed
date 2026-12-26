@@ -169,3 +169,13 @@ def test_mrr_follows_the_term_that_survives_a_refunded_renewal(db, bot):
     assert kpis["active_subscribers"] == 1
     assert kpis["refunds_count"] == 1
     assert [r["state"] for r in metrics.subscriber_rows(db, bot["id"], now=NOW)] == ["active"]
+
+
+def test_by_plan_counts_a_refund_against_the_plan_it_reversed(db, bot):
+    monthly, yearly = add_plans(db, bot["id"])
+    ingest_payments(db, bot["id"], [tx(13, 1000, NOW - 60 * DAY, payload="sub_yearly:13", period_days=365, txid="chg_13a")])
+    ingest_payments(db, bot["id"], [tx(13, -1000, NOW - 2 * DAY, payload="sub_yearly:13", txid="chg_13a")])
+    rows = metrics.by_plan(db, bot["id"], NOW)
+    assert [(r["name"], r["stars"], r["payments"], r["refunds"], r["net"]) for r in rows] == [
+        ("Yearly", 0, 0, 1000, -1000)
+    ]

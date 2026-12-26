@@ -241,3 +241,22 @@ def test_payment_arriving_after_its_refund_stays_out_of_mrr(db, bot):
     assert db.get_subscriber(bot["id"], 704) is None
     assert db.find_transaction(bot["id"], "chg_704a", "payment")["refunded"] == 1
     assert db.count_transactions(bot["id"], "refund") == 1
+
+
+def test_refund_keeps_the_plan_it_reverses(db, bot):
+    monthly, yearly = add_plans(db, bot["id"])
+    ingest_payments(db, bot["id"], [tx(720, 1000, NOW - 60 * DAY, payload="sub_yearly:720", period_days=365, txid="chg_720a")])
+    ingest_payments(db, bot["id"], [tx(720, -1000, NOW - 2 * DAY, payload="sub_yearly:720", txid="chg_720a")])
+    refund = db.one("SELECT * FROM transactions WHERE bot_id = ? AND kind = 'refund'", (bot["id"],))
+    assert refund["plan_id"] == yearly["id"]
+    assert db.find_transaction(bot["id"], "chg_720a", "payment")["plan_id"] == yearly["id"]
+
+
+def test_remap_attributes_a_refund_to_a_plan_added_later(db, bot):
+    ingest_payments(db, bot["id"], [tx(721, -300, NOW - 2 * DAY, payload="sub_quarterly:721", txid="chg_721a")])
+    refund = db.one("SELECT * FROM transactions WHERE bot_id = ? AND kind = 'refund'", (bot["id"],))
+    assert refund["plan_id"] is None
+    plan = db.add_plan(bot["id"], "Quarterly", 300, 90, "sub_quarterly")
+    ingest.remap_transactions(db, bot["id"])
+    refund = db.one("SELECT * FROM transactions WHERE bot_id = ? AND kind = 'refund'", (bot["id"],))
+    assert refund["plan_id"] == plan["id"]

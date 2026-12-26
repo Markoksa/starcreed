@@ -211,3 +211,10 @@ def test_session_cookie_is_secure_only_when_it_should_be(app):
     with TestClient(app, base_url="https://starcreed.example") as remote:
         response = remote.post("/api/login", json={"username": "admin", "password": "correct-horse-battery-9"})
         assert "secure" in response.headers["set-cookie"].lower()
+
+
+def test_transactions_show_the_plan_a_refund_reverses(logged_in):
+    connect(logged_in)
+    logged_in.post("/api/plans", json={"name": "Monthly", "stars": 120, "period_days": 30, "payload_prefix": "sub_monthly"})
+    refunds = logged_in.get("/api/transactions?kind=refund").json()["transactions"]
+    assert [row["plan_name"] for row in refunds] == ["Monthly"]
